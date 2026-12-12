@@ -8,7 +8,7 @@ require (
 	github.com/labstack/echo/v5 v5.4.7
 	github.com/samber/lo v1.53.0
 	golang.org/x/sync v0.25.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
 	k8s.io/client-go v0.37.3
