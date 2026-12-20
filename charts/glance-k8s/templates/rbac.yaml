@@ -18,6 +18,7 @@ rules:
       - ""
     resources:
       - services
+      - pods
     verbs:
       - list
   - apiGroups:

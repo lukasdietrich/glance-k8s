@@ -12,6 +12,7 @@ type apiClient interface {
 	Deployments(ctx context.Context) ([]api.Deployment, error)
 	StatefulSets(ctx context.Context) ([]api.StatefulSet, error)
 	DaemonSets(ctx context.Context) ([]api.DaemonSet, error)
+	Pods(ctx context.Context) ([]api.Pod, error)
 	Services(ctx context.Context) ([]api.Service, error)
 	Ingresses(ctx context.Context) ([]api.Ingress, error)
 	HTTPRoutes(ctx context.Context) ([]api.HTTPRoute, error)
@@ -27,6 +28,7 @@ type cachedClient struct {
 	deployments  cache[api.Deployment]
 	statefulSets cache[api.StatefulSet]
 	daemonSets   cache[api.DaemonSet]
+	pods         cache[api.Pod]
 	services     cache[api.Service]
 	ingresses    cache[api.Ingress]
 	httpRoutes   cache[api.HTTPRoute]
@@ -48,6 +50,10 @@ func (c *cachedClient) StatefulSets(ctx context.Context) ([]api.StatefulSet, err
 
 func (c *cachedClient) DaemonSets(ctx context.Context) ([]api.DaemonSet, error) {
 	return c.daemonSets.get(ctx, c.inner.DaemonSets)
+}
+
+func (c *cachedClient) Pods(ctx context.Context) ([]api.Pod, error) {
+	return c.pods.get(ctx, c.inner.Pods)
 }
 
 func (c *cachedClient) Services(ctx context.Context) ([]api.Service, error) {

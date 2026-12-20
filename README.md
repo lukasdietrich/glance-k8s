@@ -65,6 +65,9 @@ Kubernetes has a lot of moving parts, which makes it a little tricky to find all
 The extension iterates over workloads (`Deployment`, `StatefulSet` and `DaemonSet`), services and ingresses in all namespaces.
 
 Then it tries to match workloads to services and services to ingresses using their specified selectors to find an ingress for applications.
+Like Kubernetes itself, a service's selector is evaluated against the labels of the workload's running pods, so labels that an operator sets only on running pods (e.g. the active/standby role of an HA pair) are taken into account.
+A workload without running pods is matched by its pod template labels instead.
+This needs `list` permission on pods (granted by the included chart). Without it, every workload is matched by its pod template labels, and a warning is logged.
 Since configurations can become very complex, it might not be able to find the right ingress, if more than one exists.
 For most cases however, it should just work.
 
@@ -120,7 +123,7 @@ The extension is configured via environment variables. All variables are optiona
 
 ### About the response cache
 
-A single dashboard pageload causes Glance to fire one HTTP request per widget to glance-k8s. With many per-category widgets (each filtering on a distinct `glance/id`), the requests fan out in parallel and each one would otherwise trigger fresh cluster-wide `List()` calls for deployments, statefulsets, daemonsets, services, ingresses, and HTTPRoutes — which on larger clusters exhausts client-go's default 5 QPS limit and produces multi-second cold-loads.
+A single dashboard pageload causes Glance to fire one HTTP request per widget to glance-k8s. With many per-category widgets (each filtering on a distinct `glance/id`), the requests fan out in parallel and each one would otherwise trigger fresh cluster-wide `List()` calls for deployments, statefulsets, daemonsets, pods, services, ingresses, and HTTPRoutes — which on larger clusters exhausts client-go's default 5 QPS limit and produces multi-second cold-loads.
 
 To avoid this, cluster-wide `List()` responses are cached in-process for a short, fixed TTL. Concurrent callers for the same resource are collapsed onto a single in-flight fetch via [singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight), and errors are not cached so a transient apiserver failure does not lock the cache for the full TTL.
 

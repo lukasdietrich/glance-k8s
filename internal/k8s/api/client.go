@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/metadata"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	metricsv "k8s.io/metrics/pkg/client/clientset/versioned"
@@ -14,9 +15,10 @@ import (
 )
 
 type Client struct {
-	kube    *kubernetes.Clientset
-	metrics *metricsv.Clientset
-	gateway *gatewayv.Clientset
+	kube     *kubernetes.Clientset
+	metadata metadata.Interface
+	metrics  *metricsv.Clientset
+	gateway  *gatewayv.Clientset
 }
 
 func Connect() (*Client, error) {
@@ -30,6 +32,11 @@ func Connect() (*Client, error) {
 		return nil, fmt.Errorf("could not create kubernetes client: %w", err)
 	}
 
+	meta, err := metadata.NewForConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("could not create metadata client: %w", err)
+	}
+
 	metrics, err := metricsv.NewForConfig(config)
 	if err != nil {
 		return nil, fmt.Errorf("could not create metrics client: %w", err)
@@ -41,9 +48,10 @@ func Connect() (*Client, error) {
 	}
 
 	return &Client{
-		kube:    kube,
-		metrics: metrics,
-		gateway: gateway,
+		kube:     kube,
+		metadata: meta,
+		metrics:  metrics,
+		gateway:  gateway,
 	}, nil
 }
 

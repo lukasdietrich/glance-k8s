@@ -203,7 +203,14 @@ func (c *Cluster) Apps(ctx context.Context, opts AppsOptions) (AppSlice, error) 
 		slog.Warn("could not fetch httpRoutes", slog.Any("err", err))
 	}
 
-	findIngress := makeIngressFinder(workloads, services, ingresses, httpRoutes)
+	// Pods are optional: without them (e.g. RBAC from an older chart) services
+	// are matched against the workloads' pod template labels instead.
+	pods, err := c.client.Pods(ctx)
+	if err != nil {
+		slog.Warn("could not fetch pods, matching services by pod template labels", slog.Any("err", err))
+	}
+
+	findIngress := makeIngressFinder(workloads, services, ingresses, httpRoutes, pods)
 
 	apps := groupApps(workloads)
 	for _, app := range apps {
@@ -390,7 +397,9 @@ func groupApps(workloads WorkloadSlice) AppSlice {
 
 type ingressFinderFunc func(workload ...Workload) (*api.Ingress, *api.HTTPRoute, bool)
 
-func makeIngressFinder(workloads WorkloadSlice, services []api.Service, ingresses []api.Ingress, httpRoutes []api.HTTPRoute) ingressFinderFunc {
+func makeIngressFinder(workloads WorkloadSlice, services []api.Service, ingresses []api.Ingress, httpRoutes []api.HTTPRoute, pods []api.Pod) ingressFinderFunc {
+	podLabels := makePodLabelFinder(pods)
+
 	serviceToIngressMap := make(map[string]api.Ingress)
 	serviceToHTTPRouteMap := make(map[string]api.HTTPRoute)
 	workloadToIngressMap := make(map[string]api.Ingress)
@@ -435,8 +444,10 @@ func makeIngressFinder(workloads WorkloadSlice, services []api.Service, ingresse
 	}
 
 	for _, workload := range workloads {
+		labelSets := podLabels(workload)
+
 		for _, service := range services {
-			if isServiceForWorkload(service, workload) {
+			if isServiceForWorkload(service, workload, labelSets) {
 				slog.Debug("found service for workload",
 					slog.Group("service",
 						slog.String("namespace", service.GetNamespace()),
@@ -503,21 +514,95 @@ func resourceFullname(resource interface {
 	return fmt.Sprintf("%s/%s", resource.GetNamespace(), resource.GetName())
 }
 
-func isServiceForWorkload(service api.Service, workload Workload) bool {
+// podLabelFinderFunc returns the label sets a service selector is evaluated
+// against for a workload.
+type podLabelFinderFunc func(workload Workload) []api.LabelSet
+
+// makePodLabelFinder resolves a workload to the labels of its live pods.
+// Kubernetes selects service endpoints by live pod labels too. Pod labels can differ
+// from the pod template (an operator or leader election relabels the running
+// pod, e.g. Rook's mgr_role=active|standby). Pods are attributed by their
+// controller owner reference, not by the workload's selector, so overlapping
+// selectors can't borrow another workload's pods. A workload without pods
+// (scaled to zero, or pods unavailable) falls back to its pod template labels.
+func makePodLabelFinder(pods []api.Pod) podLabelFinderFunc {
+	podsByOwner := make(map[string][]api.LabelSet)
+
+	for _, pod := range pods {
+		if pod.DeletionTimestamp != nil {
+			continue
+		}
+
+		if owner, ok := podOwner(pod); ok {
+			podsByOwner[owner] = append(podsByOwner[owner], pod.Labels)
+		}
+	}
+
+	return func(workload Workload) []api.LabelSet {
+		if labelSets, ok := podsByOwner[workloadKey(workload)]; ok {
+			return labelSets
+		}
+
+		return []api.LabelSet{workload.GetSpec().Template.Labels}
+	}
+}
+
+// podOwner returns the workload key of the pod's controller. A Deployment
+// owns its pods through a ReplicaSet named "<deployment>-<pod-template-hash>".
+// Only apps/v1 owners count: custom resources may reuse these kind names.
+func podOwner(pod api.Pod) (string, bool) {
+	for _, ref := range pod.OwnerReferences {
+		if ref.Controller == nil || !*ref.Controller || ref.APIVersion != "apps/v1" {
+			continue
+		}
+
+		switch ref.Kind {
+		case "StatefulSet", "DaemonSet":
+			return fmt.Sprintf("%s/%s/%s", ref.Kind, pod.Namespace, ref.Name), true
+
+		case "ReplicaSet":
+			// Object names can't end in "-", so a missing hash never matches.
+			if name, ok := strings.CutSuffix(ref.Name, "-"+pod.Labels["pod-template-hash"]); ok {
+				return fmt.Sprintf("Deployment/%s/%s", pod.Namespace, name), true
+			}
+		}
+	}
+
+	return "", false
+}
+
+// workloadKey returns the key podOwner uses for the workload's pods.
+func workloadKey(workload Workload) string {
+	var kind string
+
+	switch workload.(type) {
+	case *deployment:
+		kind = "Deployment"
+	case *statefulSet:
+		kind = "StatefulSet"
+	case *daemonSet:
+		kind = "DaemonSet"
+	}
+
+	return fmt.Sprintf("%s/%s/%s", kind, workload.GetNamespace(), workload.GetName())
+}
+
+// isServiceForWorkload reports whether the service selects any of the given
+// label sets of the workload (see makePodLabelFinder).
+func isServiceForWorkload(service api.Service, workload Workload, labelSets []api.LabelSet) bool {
 	if service.GetNamespace() != workload.GetNamespace() {
 		return false
 	}
 
-	labels := workload.GetSpec().Template.Labels
-	selector := service.Spec.Selector
+	selector := api.SelectorFromSet(service.Spec.Selector)
 
-	for k, v := range selector {
-		if labels[k] != v {
-			return false
+	for _, set := range labelSets {
+		if selector.Matches(set) {
+			return true
 		}
 	}
 
-	return true
+	return false
 }
 
 func isIngressForService(ingress api.Ingress, service api.Service) bool {
