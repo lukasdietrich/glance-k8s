@@ -225,7 +225,7 @@ func TestPodLabelFinder_StatefulSetAndDaemonSetPods(t *testing.T) {
 	}
 }
 
-func TestPodOwner_IgnoresNonControllerAndForeignOwners(t *testing.T) {
+func TestPodOwnerWorkloadKey_IgnoresNonControllerAndForeignOwners(t *testing.T) {
 	tests := map[string]func(*api.Pod){
 		"controller nil":    func(p *api.Pod) { p.OwnerReferences[0].Controller = nil },
 		"controller false":  func(p *api.Pod) { p.OwnerReferences[0].Controller = ptr(false) },
@@ -241,13 +241,13 @@ func TestPodOwner_IgnoresNonControllerAndForeignOwners(t *testing.T) {
 			pod := mgrPod("a", "active")
 			mutate(&pod)
 
-			if owner, ok := podOwner(pod); ok {
+			if owner, ok := podOwnerWorkloadKey(pod); ok {
 				t.Fatalf("attributed to %q, want no owner", owner)
 			}
 		})
 	}
 
-	if owner, ok := podOwner(mgrPod("a", "active")); !ok || owner != "Deployment/"+testNamespace+"/rook-ceph-mgr-a" {
+	if owner, ok := podOwnerWorkloadKey(mgrPod("a", "active")); !ok || owner != "Deployment/"+testNamespace+"/rook-ceph-mgr-a" {
 		t.Fatalf("got %q, %v; want the mgr-a Deployment", owner, ok)
 	}
 }

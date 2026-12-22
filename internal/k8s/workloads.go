@@ -37,6 +37,13 @@ type Workload interface {
 	GetNamespace() string
 	GetSpec() WorkloadSpec
 	GetStatus() WorkloadStatus
+	// GetWorkloadKey returns "<kind>/<namespace>/<name>", the key
+	// podOwnerWorkloadKey derives from a pod's owner reference.
+	GetWorkloadKey() string
+}
+
+func workloadKey(kind, namespace, name string) string {
+	return fmt.Sprintf("%s/%s/%s", kind, namespace, name)
 }
 
 type WorkloadSpec struct {
@@ -75,6 +82,10 @@ func (d deployment) GetStatus() WorkloadStatus {
 	}
 }
 
+func (d deployment) GetWorkloadKey() string {
+	return workloadKey("Deployment", d.GetNamespace(), d.GetName())
+}
+
 type statefulSet struct {
 	api.StatefulSet
 }
@@ -97,6 +108,10 @@ func (s statefulSet) GetStatus() WorkloadStatus {
 	}
 }
 
+func (s statefulSet) GetWorkloadKey() string {
+	return workloadKey("StatefulSet", s.GetNamespace(), s.GetName())
+}
+
 type daemonSet struct {
 	api.DaemonSet
 }
@@ -117,6 +132,10 @@ func (d daemonSet) GetStatus() WorkloadStatus {
 		Replicas:      d.Status.DesiredNumberScheduled,
 		ReadyReplicas: d.Status.NumberReady,
 	}
+}
+
+func (d daemonSet) GetWorkloadKey() string {
+	return workloadKey("DaemonSet", d.GetNamespace(), d.GetName())
 }
 
 func (c *Cluster) workloads(ctx context.Context) ([]Workload, error) {

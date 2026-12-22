@@ -533,13 +533,13 @@ func makePodLabelFinder(pods []api.Pod) podLabelFinderFunc {
 			continue
 		}
 
-		if owner, ok := podOwner(pod); ok {
+		if owner, ok := podOwnerWorkloadKey(pod); ok {
 			podsByOwner[owner] = append(podsByOwner[owner], pod.Labels)
 		}
 	}
 
 	return func(workload Workload) []api.LabelSet {
-		if labelSets, ok := podsByOwner[workloadKey(workload)]; ok {
+		if labelSets, ok := podsByOwner[workload.GetWorkloadKey()]; ok {
 			return labelSets
 		}
 
@@ -547,10 +547,13 @@ func makePodLabelFinder(pods []api.Pod) podLabelFinderFunc {
 	}
 }
 
-// podOwner returns the workload key of the pod's controller. A Deployment
-// owns its pods through a ReplicaSet named "<deployment>-<pod-template-hash>".
+// podOwnerWorkloadKey returns the workload key (see Workload.GetWorkloadKey)
+// of the pod's controller. StatefulSet and DaemonSet pods name their workload
+// directly. Deployment pods name their ReplicaSet, "<deployment>-<pod-template-hash>";
+// only the ReplicaSet's own owner reference names the Deployment, so the
+// Deployment name is the ReplicaSet name minus the pod's pod-template-hash.
 // Only apps/v1 owners count: custom resources may reuse these kind names.
-func podOwner(pod api.Pod) (string, bool) {
+func podOwnerWorkloadKey(pod api.Pod) (string, bool) {
 	for _, ref := range pod.OwnerReferences {
 		if ref.Controller == nil || !*ref.Controller || ref.APIVersion != "apps/v1" {
 			continue
@@ -558,33 +561,17 @@ func podOwner(pod api.Pod) (string, bool) {
 
 		switch ref.Kind {
 		case "StatefulSet", "DaemonSet":
-			return fmt.Sprintf("%s/%s/%s", ref.Kind, pod.Namespace, ref.Name), true
+			return workloadKey(ref.Kind, pod.Namespace, ref.Name), true
 
 		case "ReplicaSet":
 			// Object names can't end in "-", so a missing hash never matches.
 			if name, ok := strings.CutSuffix(ref.Name, "-"+pod.Labels["pod-template-hash"]); ok {
-				return fmt.Sprintf("Deployment/%s/%s", pod.Namespace, name), true
+				return workloadKey("Deployment", pod.Namespace, name), true
 			}
 		}
 	}
 
 	return "", false
-}
-
-// workloadKey returns the key podOwner uses for the workload's pods.
-func workloadKey(workload Workload) string {
-	var kind string
-
-	switch workload.(type) {
-	case *deployment:
-		kind = "Deployment"
-	case *statefulSet:
-		kind = "StatefulSet"
-	case *daemonSet:
-		kind = "DaemonSet"
-	}
-
-	return fmt.Sprintf("%s/%s/%s", kind, workload.GetNamespace(), workload.GetName())
 }
 
 // isServiceForWorkload reports whether the service selects any of the given
