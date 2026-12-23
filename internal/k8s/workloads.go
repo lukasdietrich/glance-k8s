@@ -32,19 +32,27 @@ func (w WorkloadSlice) Swap(i int, j int) {
 }
 
 type Workload interface {
+	GetWorkloadKey() WorkloadKey
 	GetAnnotations() map[string]string
 	GetName() string
 	GetNamespace() string
 	GetSpec() WorkloadSpec
 	GetStatus() WorkloadStatus
-	// GetWorkloadKey returns "<kind>/<namespace>/<name>", the key
-	// podOwnerWorkloadKey derives from a pod's owner reference.
-	GetWorkloadKey() string
 }
 
-func workloadKey(kind, namespace, name string) string {
-	return fmt.Sprintf("%s/%s/%s", kind, namespace, name)
+type WorkloadKey struct {
+	Kind      WorkloadKind
+	Namespace string
+	Name      string
 }
+
+type WorkloadKind string
+
+const (
+	WorkloadKindDeployment  = "Deployment"
+	WorkloadKindStatefulSet = "StatefulSet"
+	WorkloadKindDaemonSet   = "DaemonSet"
+)
 
 type WorkloadSpec struct {
 	Selector *api.LabelSelector
@@ -82,8 +90,12 @@ func (d deployment) GetStatus() WorkloadStatus {
 	}
 }
 
-func (d deployment) GetWorkloadKey() string {
-	return workloadKey("Deployment", d.GetNamespace(), d.GetName())
+func (d deployment) GetWorkloadKey() WorkloadKey {
+	return WorkloadKey{
+		Kind:      WorkloadKindDeployment,
+		Namespace: d.GetNamespace(),
+		Name:      d.GetName(),
+	}
 }
 
 type statefulSet struct {
@@ -108,8 +120,12 @@ func (s statefulSet) GetStatus() WorkloadStatus {
 	}
 }
 
-func (s statefulSet) GetWorkloadKey() string {
-	return workloadKey("StatefulSet", s.GetNamespace(), s.GetName())
+func (s statefulSet) GetWorkloadKey() WorkloadKey {
+	return WorkloadKey{
+		Kind:      WorkloadKindStatefulSet,
+		Namespace: s.GetNamespace(),
+		Name:      s.GetName(),
+	}
 }
 
 type daemonSet struct {
@@ -134,8 +150,12 @@ func (d daemonSet) GetStatus() WorkloadStatus {
 	}
 }
 
-func (d daemonSet) GetWorkloadKey() string {
-	return workloadKey("DaemonSet", d.GetNamespace(), d.GetName())
+func (d daemonSet) GetWorkloadKey() WorkloadKey {
+	return WorkloadKey{
+		Kind:      WorkloadKindDaemonSet,
+		Namespace: d.GetNamespace(),
+		Name:      d.GetName(),
+	}
 }
 
 func (c *Cluster) workloads(ctx context.Context) ([]Workload, error) {

@@ -526,7 +526,7 @@ type podLabelFinderFunc func(workload Workload) []api.LabelSet
 // selectors can't borrow another workload's pods. A workload without pods
 // (scaled to zero, or pods unavailable) falls back to its pod template labels.
 func makePodLabelFinder(pods []api.Pod) podLabelFinderFunc {
-	podsByOwner := make(map[string][]api.LabelSet)
+	podsByOwner := make(map[WorkloadKey][]api.LabelSet)
 
 	for _, pod := range pods {
 		if pod.DeletionTimestamp != nil {
@@ -553,25 +553,33 @@ func makePodLabelFinder(pods []api.Pod) podLabelFinderFunc {
 // only the ReplicaSet's own owner reference names the Deployment, so the
 // Deployment name is the ReplicaSet name minus the pod's pod-template-hash.
 // Only apps/v1 owners count: custom resources may reuse these kind names.
-func podOwnerWorkloadKey(pod api.Pod) (string, bool) {
+func podOwnerWorkloadKey(pod api.Pod) (WorkloadKey, bool) {
 	for _, ref := range pod.OwnerReferences {
 		if ref.Controller == nil || !*ref.Controller || ref.APIVersion != "apps/v1" {
 			continue
 		}
 
 		switch ref.Kind {
-		case "StatefulSet", "DaemonSet":
-			return workloadKey(ref.Kind, pod.Namespace, ref.Name), true
+		case WorkloadKindStatefulSet, WorkloadKindDaemonSet:
+			return WorkloadKey{
+				Kind:      WorkloadKind(ref.Kind),
+				Namespace: pod.Namespace,
+				Name:      ref.Name,
+			}, true
 
 		case "ReplicaSet":
 			// Object names can't end in "-", so a missing hash never matches.
 			if name, ok := strings.CutSuffix(ref.Name, "-"+pod.Labels["pod-template-hash"]); ok {
-				return workloadKey("Deployment", pod.Namespace, name), true
+				return WorkloadKey{
+					Kind:      WorkloadKindDeployment,
+					Namespace: pod.Namespace,
+					Name:      name,
+				}, true
 			}
 		}
 	}
 
-	return "", false
+	return WorkloadKey{}, false
 }
 
 // isServiceForWorkload reports whether the service selects any of the given
