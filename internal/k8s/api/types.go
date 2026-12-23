@@ -5,6 +5,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 	gatewayapiv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
@@ -14,6 +15,8 @@ const (
 )
 
 type ObjectMeta = metav1.ObjectMeta
+type Time = metav1.Time
+type OwnerReference = metav1.OwnerReference
 type listOptions = metav1.ListOptions
 
 type Node = corev1.Node
@@ -37,4 +40,12 @@ type DaemonSet = appsv1.DaemonSet
 type DaemonSetSpec = appsv1.DaemonSetSpec
 
 type LabelSelector = metav1.LabelSelector
+
+// Pod is a pod's metadata only (see Client.Pods).
+type Pod = metav1.PartialObjectMetadata
+
+type LabelSet = labels.Set
+
+var SelectorFromSet = labels.SelectorFromSet
+
 type PodTemplateSpec = corev1.PodTemplateSpec

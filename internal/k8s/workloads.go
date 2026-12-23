@@ -32,12 +32,27 @@ func (w WorkloadSlice) Swap(i int, j int) {
 }
 
 type Workload interface {
+	GetWorkloadKey() WorkloadKey
 	GetAnnotations() map[string]string
 	GetName() string
 	GetNamespace() string
 	GetSpec() WorkloadSpec
 	GetStatus() WorkloadStatus
 }
+
+type WorkloadKey struct {
+	Kind      WorkloadKind
+	Namespace string
+	Name      string
+}
+
+type WorkloadKind string
+
+const (
+	WorkloadKindDeployment  = "Deployment"
+	WorkloadKindStatefulSet = "StatefulSet"
+	WorkloadKindDaemonSet   = "DaemonSet"
+)
 
 type WorkloadSpec struct {
 	Selector *api.LabelSelector
@@ -75,6 +90,14 @@ func (d deployment) GetStatus() WorkloadStatus {
 	}
 }
 
+func (d deployment) GetWorkloadKey() WorkloadKey {
+	return WorkloadKey{
+		Kind:      WorkloadKindDeployment,
+		Namespace: d.GetNamespace(),
+		Name:      d.GetName(),
+	}
+}
+
 type statefulSet struct {
 	api.StatefulSet
 }
@@ -97,6 +120,14 @@ func (s statefulSet) GetStatus() WorkloadStatus {
 	}
 }
 
+func (s statefulSet) GetWorkloadKey() WorkloadKey {
+	return WorkloadKey{
+		Kind:      WorkloadKindStatefulSet,
+		Namespace: s.GetNamespace(),
+		Name:      s.GetName(),
+	}
+}
+
 type daemonSet struct {
 	api.DaemonSet
 }
@@ -116,6 +147,14 @@ func (d daemonSet) GetStatus() WorkloadStatus {
 	return WorkloadStatus{
 		Replicas:      d.Status.DesiredNumberScheduled,
 		ReadyReplicas: d.Status.NumberReady,
+	}
+}
+
+func (d daemonSet) GetWorkloadKey() WorkloadKey {
+	return WorkloadKey{
+		Kind:      WorkloadKindDaemonSet,
+		Namespace: d.GetNamespace(),
+		Name:      d.GetName(),
 	}
 }
 
