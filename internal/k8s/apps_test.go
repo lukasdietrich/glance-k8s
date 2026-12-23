@@ -242,12 +242,13 @@ func TestPodOwnerWorkloadKey_IgnoresNonControllerAndForeignOwners(t *testing.T) 
 			mutate(&pod)
 
 			if owner, ok := podOwnerWorkloadKey(pod); ok {
-				t.Fatalf("attributed to %q, want no owner", owner)
+				t.Fatalf("attributed to %+v, want no owner", owner)
 			}
 		})
 	}
 
-	if owner, ok := podOwnerWorkloadKey(mgrPod("a", "active")); !ok || owner != "Deployment/"+testNamespace+"/rook-ceph-mgr-a" {
-		t.Fatalf("got %q, %v; want the mgr-a Deployment", owner, ok)
+	want := WorkloadKey{Kind: WorkloadKindDeployment, Namespace: testNamespace, Name: "rook-ceph-mgr-a"}
+	if owner, ok := podOwnerWorkloadKey(mgrPod("a", "active")); !ok || owner != want {
+		t.Fatalf("got %+v, %v; want %+v", owner, ok, want)
 	}
 }
