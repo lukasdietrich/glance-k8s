@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -256,49 +255,16 @@ func filterApps(apps AppSlice, opts AppsOptions) (AppSlice, error) {
 		return apps, nil
 	}
 
-	hidePatternFilter, err := buildHidePatternFilterFunc(opts.HidePattern)
-	if err != nil {
-		return nil, fmt.Errorf("could not build hide-pattern filter: %w", err)
-	}
-
 	showIfFilter, err := buildShowIfFilterFunc(opts.ShowIf)
 	if err != nil {
 		return nil, fmt.Errorf("could not build show-if filter: %w", err)
 	}
 
 	filter := func(app *App, _ int) bool {
-		return hidePatternFilter(app) && showIfFilter(app)
+		return showIfFilter(app)
 	}
 
 	return lo.Filter(apps, filter), nil
-}
-
-func buildHidePatternFilterFunc(patterns []string) (func(*App) bool, error) {
-	if len(patterns) > 0 {
-		slog.Warn("hide-pattern is deprecated, use show-if instead")
-	}
-
-	hidePatterns := make([]*regexp.Regexp, len(patterns))
-	for i, pattern := range patterns {
-		if re, err := regexp.Compile(pattern); err != nil {
-			return nil, err
-		} else {
-			hidePatterns[i] = re
-		}
-	}
-
-	filterFunc := func(app *App) bool {
-		fullname := resourceFullname(app.Workload)
-		for _, hidePattern := range hidePatterns {
-			if hidePattern.MatchString(fullname) {
-				return false
-			}
-		}
-
-		return true
-	}
-
-	return filterFunc, nil
 }
 
 func buildShowIfFilterFunc(expressions []string) (func(*App) bool, error) {
