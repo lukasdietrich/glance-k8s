@@ -1,6 +1,6 @@
 {{- define "widgets/apps" }}
 <ul class="dynamic-columns list-gap-20 list-with-separator">
-	{{- range  $app := . }}
+	{{- range $app := .Apps }}
 	<li class="docker-container flex items-center gap-15">
 		<div class="shrink-0" data-popover-type="html" data-popover-position="above" data-popover-offset="0.25" data-popover-margin="0.1rem" data-popover-max-width="400px">
 			{{- with .Icon }}
@@ -15,7 +15,8 @@
 		</div>
 		<div class="min-width-0 grow">
 			{{- with .Url }}
-			<a class="color-highlight size-title-dynamic block text-truncate" href="{{ . | url }}" {{ if not $app.SameTab }}target="_blank"{{ end }} rel="noreferrer">
+			{{- $sameTab := $app.SameTab | default (toString $.Defaults.SameTab) | eq "true" }}
+			<a class="color-highlight size-title-dynamic block text-truncate" href="{{ . | url }}" {{ if not $sameTab }}target="_blank"{{ end }} rel="noreferrer">
 				{{ $app.Name }}
 			</a>
 			{{- else }}

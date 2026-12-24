@@ -1,5 +1,5 @@
 {{- define "widgets/nodes" }}
-{{- range . }}
+{{- range .Nodes }}
 <div class="server">
 	<div class="server-info">
 		{{- $isReady := .ConditionTrue "Ready" }}
