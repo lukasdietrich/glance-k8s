@@ -177,8 +177,7 @@ func (a *App) Ready() bool {
 }
 
 type AppsOptions struct {
-	HidePattern []string
-	ShowIf      []string
+	ShowIf []string
 }
 
 func (c *Cluster) Apps(ctx context.Context, opts AppsOptions) (AppSlice, error) {
@@ -251,7 +250,7 @@ func (c *Cluster) Apps(ctx context.Context, opts AppsOptions) (AppSlice, error) 
 }
 
 func filterApps(apps AppSlice, opts AppsOptions) (AppSlice, error) {
-	if len(opts.HidePattern) == 0 && len(opts.ShowIf) == 0 {
+	if len(opts.ShowIf) == 0 {
 		return apps, nil
 	}
 
