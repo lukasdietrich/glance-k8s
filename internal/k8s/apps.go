@@ -154,8 +154,8 @@ func httpRouteHostPath(httpRoute *api.HTTPRoute) (host, path string) {
 	return host, path
 }
 
-func (a *App) SameTab() bool {
-	return a.Annotations[aSameTab] == "true"
+func (a *App) SameTab() string {
+	return a.Annotations[aSameTab]
 }
 
 func (a *App) Description() string {

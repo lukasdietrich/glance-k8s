@@ -20,3 +20,5 @@ pages:
               show-if:
                 - |
                   "glance/name" in annotations or "glance/parent" in annotations
+              defaults: |-
+                same-tab: false
